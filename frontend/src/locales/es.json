@@ -603,7 +603,11 @@
     "categoryCountTitle": "Mensajes: {{total}} · Sin leer: {{unread}}",
     "emptyCategory": "No hay nada en {{category}}",
     "emptyCategoryOthers": "Las otras categorías todavía tienen correo.",
-    "emptyCategoryNone": "La bandeja de entrada está vacía."
+    "emptyCategoryNone": "La bandeja de entrada está vacía.",
+    "tagSelected": "Etiquetar mensajes seleccionados",
+    "bulkTagged": {
+      "failBody": "No se pudieron etiquetar {{count}} mensaje(s)"
+    }
   },
   "lockScreen": {
     "subtitle": "Introduce tu PIN para desbloquear",
@@ -2477,6 +2481,9 @@
       "confirmDelete": "¿Eliminar la etiqueta «{{name}}» y quitarla de todos los mensajes?",
       "add": "Añadir una etiqueta",
       "create": "Crear"
+    },
+    "picker": {
+      "newTag": "Nueva etiqueta"
     }
   },
   "templates": {

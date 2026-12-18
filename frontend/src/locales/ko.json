@@ -603,7 +603,11 @@
     "categoryCountTitle": "메시지: {{total}} · 읽지 않음: {{unread}}",
     "emptyCategory": "{{category}}에 메일이 없습니다",
     "emptyCategoryOthers": "다른 카테고리에는 메일이 있습니다.",
-    "emptyCategoryNone": "받은편지함이 비어 있습니다."
+    "emptyCategoryNone": "받은편지함이 비어 있습니다.",
+    "tagSelected": "선택한 메일에 태그",
+    "bulkTagged": {
+      "failBody": "{{count}}개의 메일에 태그를 지정하지 못했습니다"
+    }
   },
   "lockScreen": {
     "unlockButton": "잠금 해제",
@@ -2477,6 +2481,9 @@
       "confirmDelete": "\"{{name}}\" 태그를 삭제하고 모든 메시지에서 제거할까요?",
       "add": "태그 추가",
       "create": "만들기"
+    },
+    "picker": {
+      "newTag": "새 태그"
     }
   },
   "templates": {

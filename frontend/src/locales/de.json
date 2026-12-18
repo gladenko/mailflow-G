@@ -603,7 +603,11 @@
     "categoryCountTitle": "Nachrichten: {{total}} · Ungelesen: {{unread}}",
     "emptyCategory": "Nichts in {{category}}",
     "emptyCategoryOthers": "Andere Kategorien enthalten noch Nachrichten.",
-    "emptyCategoryNone": "Der Posteingang ist leer."
+    "emptyCategoryNone": "Der Posteingang ist leer.",
+    "tagSelected": "Tags für ausgewählte Nachrichten",
+    "bulkTagged": {
+      "failBody": "{{count}} Nachricht(en) konnten nicht getaggt werden"
+    }
   },
   "lockScreen": {
     "subtitle": "Gib deine PIN zum Entsperren ein",
@@ -2477,6 +2481,9 @@
       "confirmDelete": "Tag „{{name}}“ löschen und von allen Nachrichten entfernen?",
       "add": "Tag hinzufügen",
       "create": "Erstellen"
+    },
+    "picker": {
+      "newTag": "Neuer Tag"
     }
   },
   "templates": {

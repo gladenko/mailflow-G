@@ -683,8 +683,15 @@ export const api = {
   gtdDone: (id, states) => request('POST', '/gtd/done', { id, states }),
   gtdEnsureFolders: (accountId, folders) => request('POST', '/gtd/folders/ensure', { accountId, folders }),
 
-  // Tags: definitions, and the tags on messages.
+  // Tags: definitions, Inbox counts in the active account scope, and tags on messages.
   tagDefinitions: () => request('GET', '/tags/definitions'),
+  tagCounts: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.accountId) query.set('accountId', params.accountId);
+    if (params.unreadOnly) query.set('unreadOnly', 'true');
+    const qs = query.toString();
+    return request('GET', `/tags/counts${qs ? `?${qs}` : ''}`);
+  },
   tagCreate: (body) => request('POST', '/tags/definitions', body),
   tagUpdate: (id, patch) => request('PATCH', `/tags/definitions/${id}`, patch),
   tagDelete: (id) => request('DELETE', `/tags/definitions/${id}`),

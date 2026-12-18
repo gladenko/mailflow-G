@@ -59,6 +59,14 @@ describe('tag cache', () => {
   });
 });
 
+describe('tag counts revision', () => {
+  it('increases when message tags are invalidated, even if no row is cached', () => {
+    const before = useTagStore.getState().countsRevision;
+    invalidateTags(['not-cached']);
+    assert.equal(useTagStore.getState().countsRevision, before + 1);
+  });
+});
+
 describe('tag definitions revision', () => {
   it('increases on every announced change, and clearing the message cache keeps it', () => {
     const before = useTagStore.getState().definitionsRevision;

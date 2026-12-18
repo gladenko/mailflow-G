@@ -603,7 +603,11 @@
     "categoryCountTitle": "Сообщения: {{total}} · Непрочитанные: {{unread}}",
     "emptyCategory": "В категории «{{category}}» пусто",
     "emptyCategoryOthers": "В других категориях ещё есть письма.",
-    "emptyCategoryNone": "Входящие пусты."
+    "emptyCategoryNone": "Входящие пусты.",
+    "tagSelected": "Метки для выбранных писем",
+    "bulkTagged": {
+      "failBody": "Не удалось присвоить метку {{count}} письмам"
+    }
   },
   "lockScreen": {
     "subtitle": "Введите PIN-код для разблокировки",
@@ -2481,6 +2485,9 @@
       "confirmDelete": "Удалить тег «{{name}}» и убрать его из всех сообщений?",
       "add": "Добавить тег",
       "create": "Создать"
+    },
+    "picker": {
+      "newTag": "Новая метка"
     }
   },
   "templates": {

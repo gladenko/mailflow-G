@@ -603,7 +603,11 @@
     "categoryCountTitle": "Mensagens: {{total}} · Não lidas: {{unread}}",
     "emptyCategory": "Nada em {{category}}",
     "emptyCategoryOthers": "As outras categorias ainda têm e-mails.",
-    "emptyCategoryNone": "A caixa de entrada está vazia."
+    "emptyCategoryNone": "A caixa de entrada está vazia.",
+    "tagSelected": "Rotular mensagens selecionadas",
+    "bulkTagged": {
+      "failBody": "Não foi possível rotular {{count}} mensagem(ns)"
+    }
   },
   "lockScreen": {
     "subtitle": "Digite seu PIN para desbloquear",
@@ -2477,6 +2481,9 @@
       "confirmDelete": "Excluir a tag \"{{name}}\" e removê-la de todas as mensagens?",
       "add": "Adicionar uma tag",
       "create": "Criar"
+    },
+    "picker": {
+      "newTag": "Nova etiqueta"
     }
   },
   "templates": {

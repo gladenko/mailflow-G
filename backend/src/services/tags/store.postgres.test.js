@@ -9,6 +9,7 @@ import { query } from '../db.js';
 import * as store from './store.js';
 
 const migration = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../migrations/0079_tags.sql'), 'utf8');
+const feedbackMigration = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../migrations/0082_ai_tag_feedback.sql'), 'utf8');
 const U1 = '00000000-0000-4000-8000-000000000001';
 const U2 = '00000000-0000-4000-8000-000000000002';
 const A1 = '00000000-0000-4000-8000-0000000000a1';
@@ -39,6 +40,8 @@ describe.skipIf(!process.env.MAILFLOW_TEST_DATABASE_URL)('tags store (PostgreSQL
         ('${M2}', '${A2}', 'INBOX', 1, '<m2@x.example>')`);
     await db.query(migration);
     await db.query(migration); // idempotent: the runner may replay it
+    await db.query(feedbackMigration);
+    await db.query(feedbackMigration); // idempotent: the runner may replay it
     query.mockImplementation((sql, params) => db.query(sql, params));
   });
   afterAll(async () => {
@@ -78,6 +81,24 @@ describe.skipIf(!process.env.MAILFLOW_TEST_DATABASE_URL)('tags store (PostgreSQL
     expect(await store.setManualTag(U1, M1, urgent.id, false)).toBe(true); // nothing left to remove is not an error
   });
 
+  it('records only manual AI-tag changes and returns recent corrections for Inbox messages', async () => {
+    const travel = await store.createDefinition(U1, { name: 'AI/Viaggi' });
+    expect(await store.setManualTag(U1, M1, travel.id, true)).toBe(true);
+    let events = await store.recentAiTagFeedback(U1, 0, 100);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ message_id: M1, tag_name: 'AI/Viaggi', applied: true });
+    const firstId = Number(events[0].id);
+
+    // The AI labeling path uses setManualTag without recording human feedback.
+    expect(await store.setManualTag(U1, M1, travel.id, true, false)).toBe(true);
+    expect(await store.recentAiTagFeedback(U1, firstId, 100)).toHaveLength(0);
+
+    expect(await store.setManualTag(U1, M1, travel.id, false)).toBe(true);
+    events = await store.recentAiTagFeedback(U1, firstId, 100);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ message_id: M1, tag_name: 'AI/Viaggi', applied: false });
+  });
+
   it('deleting a tag removes it from the messages', async () => {
     const t = await store.createDefinition(U1, { name: 'Temp' });
     await store.setManualTag(U1, M1, t.id, true);
@@ -112,6 +133,7 @@ describe.skipIf(!process.env.MAILFLOW_TEST_DATABASE_URL)('tags follow the email 
       INSERT INTO users VALUES ('${U1}');
       INSERT INTO email_accounts VALUES ('${A1}', '${U1}', 'imap.x.example'), ('${GMAIL}', '${U1}', 'imap.gmail.com');`);
     await db.query(migration);
+    await db.query(feedbackMigration);
     query.mockImplementation((sql, params) => db.query(sql, params));
     urgent = await store.createDefinition(U1, { name: 'Urgent' });
     important = await store.createDefinition(U1, { name: 'Important' });
