@@ -4,6 +4,7 @@ import { providerProfile } from '../services/imapManager.js';
 import { isValidFolderName, areValidUUIDs, gatherSnoozeConversation } from '../routes/mail.js';
 import { isUuid } from '../utils/uuid.js';
 import { isProtectedDestination, PROTECTED_DESTINATION_ERROR } from '../services/apiTokenDestinations.js';
+import { isAiLabel } from '../services/aiLabels.js';
 
 // Checks on an API token request that need its body, so they run once it has been parsed, after
 // the screen-lock gate and before the routers (#617). The allowlist entry names its guard. A
@@ -149,5 +150,11 @@ function draft(req) {
   return null;
 }
 
-const GUARDS = new Map(Object.entries({ bulkArchive, bulkMove, snooze, draft }));
+function aiLabels(req) {
+  const { label } = req.body ?? {};
+  if (!isAiLabel(label)) return { status: 400, error: 'Unsupported AI label' };
+  return null;
+}
+
+const GUARDS = new Map(Object.entries({ bulkArchive, bulkMove, snooze, draft, aiLabels }));
 export const GUARD_NAMES = [...GUARDS.keys()];

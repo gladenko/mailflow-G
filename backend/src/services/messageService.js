@@ -50,7 +50,7 @@ function listOrderSql({ sort, dir, starredFirst, threaded }) {
   return keys.join(', ');
 }
 
-export async function listMessages({ userId, accountId, folder = 'INBOX', limit = 50, offset = 0, unreadOnly, threaded, category, sort, dir, starredFirst }) {
+export async function listMessages({ userId, accountId, folder = 'INBOX', limit = 50, offset = 0, unreadOnly, threaded, category, tagId, sort, dir, starredFirst }) {
   const accountsResult = await query(
     'SELECT id, include_in_unified_inbox, folder_mappings FROM email_accounts WHERE user_id = $1 AND enabled = true',
     [userId]
@@ -114,6 +114,24 @@ export async function listMessages({ userId, accountId, folder = 'INBOX', limit 
     whereConditions.push(`(m.category IS NULL OR m.category = 'primary')`);
   }
 
+  const validTagId = typeof tagId === 'string'
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tagId)
+    ? tagId
+    : null;
+  if (validTagId) {
+    const userParam = p++;
+    values.push(userId);
+    const tagParam = p++;
+    values.push(validTagId);
+    whereConditions.push(`EXISTS (
+      SELECT 1 FROM message_tags mt
+      JOIN tag_definitions td ON td.id = mt.tag_id AND td.user_id = $${userParam}
+      WHERE mt.account_id = m.account_id
+        AND mt.email_key = tag_email_key(m.message_id, m.id)
+        AND mt.tag_id = $${tagParam}
+    )`);
+  }
+
   // #407: hide UID-only placeholder rows whose envelope has not been fetched yet. During a
   // rapid archive/reconcile overlap a UID can be listed before its envelope arrives, rendering
   // as an "Unknown / (no subject)" ghost row. A genuine message always carries at least a
@@ -136,7 +154,7 @@ export async function listMessages({ userId, accountId, folder = 'INBOX', limit 
 
   let total = 0;
   try {
-    if (safeCategory && !isSnoozedView) {
+    if (validTagId || (safeCategory && !isSnoozedView)) {
       // A category tab lists only that category's mail; the folder's counts are of all its mail,
       // so the list offered pages, or a "Load more", with nothing on them (#611). Counted by
       // row, as the threaded list is.
@@ -302,7 +320,7 @@ export async function listMessages({ userId, accountId, folder = 'INBOX', limit 
 
   const limitParam  = p;
   const offsetParam = p + 1;
-  values.push(safeLimit, safeOffset);
+  const listValues = [...values, safeLimit, safeOffset];
 
   const result = await query(`
     SELECT m.id, m.uid, m.folder, m.message_id, m.subject, m.from_name, m.from_email,
@@ -332,7 +350,7 @@ export async function listMessages({ userId, accountId, folder = 'INBOX', limit 
     -- collapse would receive the two copies of a message in an arbitrary order.
     ORDER BY ${isSnoozedView ? 'sz.snooze_until ASC NULLS LAST, m.date DESC, m.id' : listOrderSql(order)}
     LIMIT $${limitParam} OFFSET $${offsetParam}
-  `, values);
+  `, listValues);
 
   return {
     messages: result.rows,

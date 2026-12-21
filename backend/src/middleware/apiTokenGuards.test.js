@@ -372,3 +372,20 @@ describe('drafts with a token', () => {
     expect(query).not.toHaveBeenCalled();
   });
 });
+
+describe('AI labels with a token', () => {
+  const apply = body => run('POST', `/api/mail/messages/${ID1}/ai-labels`, body);
+
+  it('allows fixed labels and safe dynamic AI tag names', async () => {
+    for (const label of ['AI/Importante', 'AI/Spedizioni', 'AI/Spam-da-verificare', 'AI/Viaggi']) {
+      expect((await apply({ label })).passed, label).toBe(true);
+    }
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, null, '', 'INBOX', 'AI/Spam', 'AI/../Trash', 'AI/Other/2026', 'AI/Other*', '../Trash', ['AI/Spedizioni'], { name: 'AI/Spedizioni' }])(
+    'refuses a label outside the allowlist: %j', async label => {
+      expect(await apply({ label })).toMatchObject({ status: 400, body: { error: 'Unsupported AI label' } });
+    },
+  );
+});

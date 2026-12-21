@@ -625,7 +625,11 @@
     "categoryCountTitle": "Wiadomości: {{total}} · Nieprzeczytane: {{unread}}",
     "emptyCategory": "Brak wiadomości w kategorii {{category}}",
     "emptyCategoryOthers": "W innych kategoriach są jeszcze wiadomości.",
-    "emptyCategoryNone": "Skrzynka odbiorcza jest pusta."
+    "emptyCategoryNone": "Skrzynka odbiorcza jest pusta.",
+    "tagSelected": "Oznacz wybrane wiadomości tagiem",
+    "bulkTagged": {
+      "failBody": "Nie udało się otagować {{count}} wiadomości"
+    }
   },
   "lockScreen": {
     "subtitle": "Wpisz swój PIN aby odblokować",
@@ -2576,6 +2580,9 @@
       "confirmDelete": "Usunąć tag „{{name}}” i usunąć go ze wszystkich wiadomości?",
       "add": "Dodaj tag",
       "create": "Utwórz"
+    },
+    "picker": {
+      "newTag": "Nowy tag"
     }
   },
   "templates": {

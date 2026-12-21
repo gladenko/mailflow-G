@@ -611,7 +611,11 @@
     "categoryCountTitle": "Messaggi: {{total}} · Da leggere: {{unread}}",
     "emptyCategory": "Niente in {{category}}",
     "emptyCategoryOthers": "Le altre categorie contengono ancora messaggi.",
-    "emptyCategoryNone": "La posta in arrivo è vuota."
+    "emptyCategoryNone": "La posta in arrivo è vuota.",
+    "tagSelected": "Tag sui messaggi selezionati",
+    "bulkTagged": {
+      "failBody": "Impossibile taggare {{count}} messaggi"
+    }
   },
   "lockScreen": {
     "subtitle": "Inserisci il PIN per sbloccare",
@@ -2553,6 +2557,9 @@
       "confirmDelete": "Eliminare il tag «{{name}}» e rimuoverlo da tutti i messaggi?",
       "add": "Aggiungi un tag",
       "create": "Crea"
+    },
+    "picker": {
+      "newTag": "Nuovo tag"
     }
   },
   "templates": {

@@ -4,8 +4,8 @@ vi.mock('../middleware/auth.js', () => ({ requireAuth: (req, _res, next) => { re
 const broadcast = vi.hoisted(() => vi.fn());
 vi.mock('../index.js', () => ({ imapManager: { broadcast } }));
 vi.mock('../services/tags/store.js', () => ({
-  listDefinitions: vi.fn(), createDefinition: vi.fn(), updateDefinition: vi.fn(), deleteDefinition: vi.fn(),
-  tagsForMessages: vi.fn(), setManualTag: vi.fn(), copiesOfMessage: vi.fn(),
+  listDefinitions: vi.fn(), inboxTagCounts: vi.fn(), createDefinition: vi.fn(), updateDefinition: vi.fn(), deleteDefinition: vi.fn(),
+  tagsForMessages: vi.fn(), setManualTag: vi.fn(), copiesOfMessage: vi.fn(), recentAiTagFeedback: vi.fn(),
 }));
 
 import 'express-async-errors';
@@ -60,6 +60,33 @@ describe('definitions', () => {
     store.deleteDefinition.mockResolvedValue(true);
     expect((await call('DELETE', `/definitions/${ID}`)).status).toBe(200);
     expect((await call('DELETE', '/definitions/nope')).status).toBe(400);
+  });
+});
+
+describe('counts', () => {
+  it('validates the selected account and unread filter, then returns Inbox tag counts', async () => {
+    expect((await call('GET', '/counts?accountId=not-a-uuid')).status).toBe(400);
+    expect((await call('GET', '/counts?unreadOnly=yes')).status).toBe(400);
+    const counts = { [ID]: 12, [ID2]: 0 };
+    store.inboxTagCounts.mockResolvedValue(counts);
+    const response = await call('GET', `/counts?accountId=${ID}&unreadOnly=true`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(counts);
+    expect(store.inboxTagCounts).toHaveBeenCalledWith('u1', { accountId: ID, unreadOnly: true });
+  });
+});
+
+describe('feedback', () => {
+  it('validates the cursor and returns only recent AI-tag correction events', async () => {
+    expect((await call('GET', '/feedback?afterId=-1')).status).toBe(400);
+    expect((await call('GET', '/feedback?afterId=not-a-number')).status).toBe(400);
+    expect((await call('GET', '/feedback?limit=201')).status).toBe(400);
+    const events = [{ id: 8, message_id: ID, tag_name: 'AI/Viaggi', applied: true }];
+    store.recentAiTagFeedback.mockResolvedValue(events);
+    const response = await call('GET', '/feedback?afterId=7&limit=20');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(events);
+    expect(store.recentAiTagFeedback).toHaveBeenCalledWith('u1', 7, 20);
   });
 });
 

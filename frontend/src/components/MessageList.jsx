@@ -58,6 +58,8 @@ import { PluginSlot } from '../plugins/PluginSlot.jsx';
 import SpamExplainModal from './SpamExplainModal.jsx';
 import { shortcutBus } from '../utils/shortcutBus.js';
 import { RowTagPills } from '../tags/TagPills.jsx';
+import TagFilterBar from '../tags/TagFilterBar.jsx';
+import BulkTagPicker from '../tags/BulkTagPicker.jsx';
 import { createLatestRequest } from '../utils/latestRequest.js';
 import { refreshListWindow, createTrailingRefresh, hasMoreRows, fetchListWindow, fetchPageOrLast } from '../utils/listRefresh.js';
 import { applyReadGuard as guardReads, clearReadGuard, failMarkRead, setPending, settleMarkRead } from '../utils/pendingReads.js';
@@ -277,11 +279,12 @@ function MailboxList() {
 
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [activeCategory, setActiveCategory] = useState('primary');
+  const [tagFilterId, setTagFilterId] = useState(null);
   // The category tab and unread filter are this list's own state; the store keys an Undo by them
   // too, so a message goes back only into the tab it left (#630).
   useEffect(() => {
-    useStore.setState({ listFilter: `${activeCategory || ''}|${unreadOnly ? 'unread' : 'all'}` });
-  }, [activeCategory, unreadOnly]);
+    useStore.setState({ listFilter: `${activeCategory || ''}|${unreadOnly ? 'unread' : 'all'}|tag:${tagFilterId || ''}` });
+  }, [activeCategory, unreadOnly, tagFilterId]);
   const [currentPage, setCurrentPage] = useState(1);
   const currentPageRef = useRef(1);
   const archiveViewKeyRef = useRef(null);
@@ -332,7 +335,9 @@ function MailboxList() {
   const [showFolderPicker, setShowFolderPicker] = useState(false);
   // The selection bar's More menu (mark as spam / not spam).
   const [showBulkMore, setShowBulkMore] = useState(false);
+  const [showBulkTagPicker, setShowBulkTagPicker] = useState(false);
   const bulkMoreRef = useRef(null);
+  const bulkTagRef = useRef(null);
   const [pickerFolders, setPickerFolders] = useState([]);
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pickerSearch, setPickerSearch] = useState('');
@@ -463,13 +468,14 @@ function MailboxList() {
     setSelectionModeActive(false);
     setShowFolderPicker(false);
     setShowBulkMore(false);
+    setShowBulkTagPicker(false);
     lastSelectIdxRef.current = -1;
   }, [messagesRefreshToken]);
 
   // Escape closes an open menu, or else clears the selection; click-outside closes folder picker.
   // Closing the selection bar's More menu must not throw away what was selected.
   const popupOpenRef = useRef(false);
-  popupOpenRef.current = showFolderPicker || showBulkMore || showLayoutPicker;
+  popupOpenRef.current = showFolderPicker || showBulkMore || showLayoutPicker || showBulkTagPicker;
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
@@ -477,6 +483,7 @@ function MailboxList() {
         setShowFolderPicker(false);
         setShowBulkMore(false);
         setShowLayoutPicker(false);
+        setShowBulkTagPicker(false);
         if (closingMenu) return;
         setSelectedIds(new Set());
         setSelectionModeActive(false);
@@ -491,6 +498,9 @@ function MailboxList() {
       }
       if (bulkMoreRef.current && !bulkMoreRef.current.contains(e.target)) {
         setShowBulkMore(false);
+      }
+      if (bulkTagRef.current && !bulkTagRef.current.contains(e.target)) {
+        setShowBulkTagPicker(false);
       }
     };
     document.addEventListener('keydown', onKey);
@@ -556,8 +566,9 @@ function MailboxList() {
         scopeListParams(params, selectedAccountId, selectedFolder);
         applyListOrder(params, listOrder);
         if (unreadOnly) params.unreadOnly = 'true';
+        if (tagFilterId) params.tagId = tagFilterId;
         if (threadedView) params.threaded = 'true';
-        if (selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
+        if (!tagFilterId && selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
         const applied = await refreshRequestRef.current.run(
           () => api.getMessages(params),
           (data) => {
@@ -617,7 +628,7 @@ function MailboxList() {
     };
     run();
     return () => { cancelled = true; };
-  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, pageSize, scrollMode, accountsReady, unifiedInboxAccountKey, messagesRefreshToken, threadedView, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setHasMoreMessages, setLoadingMessages, setMessages, setMessagesOffset, setMessagesTotal, setRoleViewFolders, setFolders]);
+  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, tagFilterId, pageSize, scrollMode, accountsReady, unifiedInboxAccountKey, messagesRefreshToken, threadedView, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setHasMoreMessages, setLoadingMessages, setMessages, setMessagesOffset, setMessagesTotal, setRoleViewFolders, setFolders]);
 
   // Load next page (called by scroll or button)
   const loadMore = useCallback(async () => {
@@ -631,8 +642,9 @@ function MailboxList() {
       scopeListParams(params, selectedAccountId, selectedFolder);
       applyListOrder(params, listOrder);
       if (unreadOnly) params.unreadOnly = 'true';
+      if (tagFilterId) params.tagId = tagFilterId;
       if (useStore.getState().threadedView) params.threaded = 'true';
-      if (selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
+      if (!tagFilterId && selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
       const data = await api.getMessages(params);
       if (listGenRef.current !== gen) return;
       appendMessages(applyReadGuard(data.messages));
@@ -644,7 +656,7 @@ function MailboxList() {
       // The new list's own load owns the flag once the list was replaced.
       if (listGenRef.current === gen) setLoadingMessages(false);
     }
-  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, pageSize, loadingMessages, hasMoreMessages, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, appendMessages, setHasMoreMessages, setLoadingMessages, setMessagesOffset]);
+  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, tagFilterId, pageSize, loadingMessages, hasMoreMessages, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, appendMessages, setHasMoreMessages, setLoadingMessages, setMessagesOffset]);
 
   // Listen for background refresh events from WebSocket. If a message was just
   // opened, give its body request a brief head start before reloading the full list.
@@ -664,8 +676,9 @@ function MailboxList() {
         scopeListParams(params, selectedAccountId, selectedFolder);
         applyListOrder(params, listOrder);
         if (unreadOnly) params.unreadOnly = 'true';
+        if (tagFilterId) params.tagId = tagFilterId;
         if (state.threadedView) params.threaded = 'true';
-        if (selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
+        if (!tagFilterId && selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
         const fetchPage = (page) => api.getMessages({ ...params, ...page });
         await refreshRequestRef.current.run(
           () => (sm === 'paginated'
@@ -734,7 +747,7 @@ function MailboxList() {
       window.removeEventListener('mailflow:refresh', handler);
       clearTimeout(deferredRefreshTimerRef.current);
     };
-  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, searchQuery, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setHasMoreMessages, setMessages, setMessagesOffset, setMessagesTotal]);
+  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, tagFilterId, searchQuery, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setHasMoreMessages, setMessages, setMessagesOffset, setMessagesTotal]);
 
   // Run the refresh held back while a load was in flight, once that load (and any append it
   // made) has finished.
@@ -880,8 +893,9 @@ function MailboxList() {
       scopeListParams(params, selectedAccountId, selectedFolder);
       applyListOrder(params, listOrder);
       if (unreadOnly) params.unreadOnly = 'true';
+      if (tagFilterId) params.tagId = tagFilterId;
       if (threadedView) params.threaded = 'true';
-      if (selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
+      if (!tagFilterId && selectedFolder === 'INBOX' && (categorizationEnabled || selectedAccount?.categorization_enabled)) params.category = activeCategory;
       await refreshRequestRef.current.run(
         () => fetchPageOrLast(page => api.getMessages({ ...params, ...page }), { page: pageNum, pageSize }),
         (data) => {
@@ -900,7 +914,7 @@ function MailboxList() {
     } finally {
       setLoadingMessages(false);
     }
-  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, pageSize, loadingMessages, threadedView, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setExpandedThreadId, setHasMoreMessages, setLoadingMessages, setMessages, setMessagesOffset, setMessagesTotal]);
+  }, [selectedAccountId, selectedFolder, unreadOnly, activeCategory, tagFilterId, pageSize, loadingMessages, threadedView, listOrder, categorizationEnabled, selectedAccount?.categorization_enabled, applyReadGuard, setExpandedThreadId, setHasMoreMessages, setLoadingMessages, setMessages, setMessagesOffset, setMessagesTotal]);
 
   const handleSync = async () => {
     if (syncing) return;
@@ -3020,6 +3034,9 @@ function MailboxList() {
   const bulkMarkAsRead = selectedMsgs.some(m => !m.is_read);
   const bulkMarkAsStarred = selectedMsgs.some(m => !m.is_starred);
   const bulkMoveAccount = accounts.find(a => a.id === selectedMsgs[0]?.account_id);
+  // The ids are a stable array while the selection does not change, so the bulk tag picker
+  // does not refetch on every unrelated render.
+  const bulkTagIds = useMemo(() => [...selectedIds], [selectedIds]);
   // The More menu offers Mark as spam, or Not spam when every selected message is in spam.
   // An account whose folders have not loaded is unknown unless it maps a spam folder itself.
   const bulkSpam = selectionSpamAction(selectedMsgs, acct => {
@@ -3732,7 +3749,7 @@ function MailboxList() {
       )}
 
       {/* Category + GTD tabs — shown in INBOX when categorization and/or GTD is active */}
-      {(categorizationActive || gtdActive) && selectedFolder === 'INBOX' && !searchQuery.trim() && (
+      {(categorizationActive || gtdActive) && selectedFolder === 'INBOX' && !searchQuery.trim() && !tagFilterId && (
         <div style={{ position: 'relative', flexShrink: 0, borderBottom: '1px solid var(--border-subtle)' }}>
           {!isMobile && catScrollEdges.left && (
             <button
@@ -3889,6 +3906,17 @@ function MailboxList() {
             </button>
           )}
         </div>
+      )}
+
+      {selectedFolder === 'INBOX' && !searchQuery.trim() && (
+        <TagFilterBar
+          value={tagFilterId}
+          onChange={setTagFilterId}
+          accountId={selectedAccountId}
+          unreadOnly={unreadOnly}
+          refreshToken={messagesRefreshToken}
+          scopeKey={unifiedInboxAccountKey}
+        />
       )}
 
       {/* Catching up after the app resumed, or failed to (#748). */}
@@ -4380,6 +4408,29 @@ function MailboxList() {
                     </div>
                   </div>
                 </>
+              )}
+            </div>
+
+            {/* Tag button + bulk tag picker: put on or take off a tag across the whole selection */}
+            <div style={{ position: 'relative' }} ref={bulkTagRef}>
+              <BulkBtn
+                title={t('messageList.tagSelected')}
+                expanded={showBulkTagPicker}
+                onClick={() => setShowBulkTagPicker(v => !v)}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                  <line x1="7" y1="7" x2="7.01" y2="7"/>
+                </svg>
+              </BulkBtn>
+              {showBulkTagPicker && (
+                <div style={{
+                  position: 'absolute', top: 'calc(100% + 4px)', right: 0, zIndex: 1000,
+                  background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+                  borderRadius: 8, boxShadow: 'var(--shadow-popover)', overflow: 'hidden',
+                }}>
+                  <BulkTagPicker messageIds={bulkTagIds} />
+                </div>
               )}
             </div>
 

@@ -9,6 +9,8 @@
 //     starts untagged. Not on Gmail, where a missing row does not mean the email is gone (below).
 import { query } from '../db.js';
 import { providerProfile } from '../providers.js';
+import { resolveAccountScope } from '../unifiedInbox.js';
+import { NOT_PLACEHOLDER_SQL } from '../messageService.js';
 
 const DEF_COLUMNS = 'id, name, color';
 
@@ -18,6 +20,38 @@ export async function listDefinitions(userId) {
     [userId]
   );
   return rows;
+}
+
+// Counts for the Inbox tag selector. Scope follows the currently selected account or unified inbox;
+// when unread-only is active, only unread rows count. Category is intentionally omitted: the list
+// drops its category predicate as soon as a tag is selected.
+export async function inboxTagCounts(userId, { accountId = null, unreadOnly = false } = {}) {
+  const { rows: accounts } = await query(
+    'SELECT id, include_in_unified_inbox FROM email_accounts WHERE user_id = $1 AND enabled = true',
+    [userId]
+  );
+  const { accountIds } = resolveAccountScope(accounts, accountId);
+  if (!accountIds.length) return {};
+
+  const { rows } = await query(
+    `SELECT d.id AS tag_id, COUNT(DISTINCT m.id)::int AS count
+       FROM tag_definitions d
+       LEFT JOIN message_tags mt
+         ON mt.tag_id = d.id AND mt.orphaned_at IS NULL
+       LEFT JOIN messages m
+         ON m.account_id = mt.account_id
+        AND m.account_id = ANY($2::uuid[])
+        AND m.folder = 'INBOX'
+        AND m.is_deleted = false
+        AND ${NOT_PLACEHOLDER_SQL}
+        AND (NOT $3::boolean OR m.is_read = false)
+        AND mt.email_key = tag_email_key(m.message_id, m.id)
+      WHERE d.user_id = $1
+      GROUP BY d.id, d.created_at
+      ORDER BY d.created_at, d.id`,
+    [userId, accountIds, unreadOnly === true]
+  );
+  return Object.fromEntries(rows.map(({ tag_id, count }) => [tag_id, Number(count)]));
 }
 
 // Returns null when the user already has a tag with that name (compared without regard to case).
@@ -60,6 +94,31 @@ export async function deleteDefinition(userId, id) {
 
 // Tags currently on each message, for messages the user owns. A tag belongs to the email (account +
 // Message-ID, see tag_email_key), so it shows on every row of that email.
+export async function recentAiTagFeedback(userId, afterId = 0, limit = 100) {
+  const safeAfterId = Number.isSafeInteger(Number(afterId)) && Number(afterId) >= 0 ? Number(afterId) : 0;
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 200);
+  await query("DELETE FROM ai_tag_feedback_events WHERE created_at < NOW() - INTERVAL '7 days'");
+  const { rows } = await query(
+    `SELECT e.id, inbox.id AS message_id, e.tag_name, e.applied, e.created_at
+       FROM ai_tag_feedback_events e
+       JOIN LATERAL (
+         SELECT m.id
+           FROM messages m
+          WHERE m.account_id = e.account_id
+            AND m.folder = 'INBOX'
+            AND tag_email_key(m.message_id, m.id) = e.email_key
+          ORDER BY m.id
+          LIMIT 1
+       ) inbox ON true
+      WHERE e.user_id = $1 AND e.id > $2
+        AND e.created_at >= NOW() - INTERVAL '7 days'
+      ORDER BY e.id ASC
+      LIMIT $3`,
+    [userId, safeAfterId, safeLimit]
+  );
+  return rows;
+}
+
 export async function tagsForMessages(userId, messageIds) {
   if (!messageIds.length) return {};
   const { rows } = await query(
@@ -82,7 +141,7 @@ export async function tagsForMessages(userId, messageIds) {
 
 // The user adds or removes a tag by hand on a message. Returns false when the message or the tag is not
 // the user's.
-export async function setManualTag(userId, messageId, tagId, on) {
+export async function setManualTag(userId, messageId, tagId, on, recordFeedback = true) {
   const { rows } = await query(
     `WITH owned AS (
        SELECT m.account_id, tag_email_key(m.message_id, m.id) AS email_key
@@ -99,9 +158,19 @@ export async function setManualTag(userId, messageId, tagId, on) {
        DELETE FROM message_tags mt USING owned o
         WHERE NOT $4::boolean AND mt.account_id = o.account_id AND mt.email_key = o.email_key AND mt.tag_id = $2
        RETURNING 1
+     ), expired_feedback AS (
+       DELETE FROM ai_tag_feedback_events WHERE created_at < NOW() - INTERVAL '7 days'
+       RETURNING 1
+     ), logged_feedback AS (
+       INSERT INTO ai_tag_feedback_events (user_id, account_id, email_key, tag_name, applied)
+       SELECT $3, o.account_id, o.email_key, d.name, $4::boolean
+         FROM owned o
+         JOIN tag_definitions d ON d.id = $2 AND d.user_id = $3
+        WHERE d.name LIKE 'AI/%' AND $5::boolean
+       RETURNING 1
      )
      SELECT 1 FROM owned`,
-    [messageId, tagId, userId, on]
+    [messageId, tagId, userId, on, recordFeedback]
   );
   return rows.length > 0;
 }

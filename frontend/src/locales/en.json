@@ -611,7 +611,11 @@
     "categoryCountTitle": "Messages: {{total}} · Unread: {{unread}}",
     "emptyCategory": "Nothing in {{category}}",
     "emptyCategoryOthers": "Other categories still have mail.",
-    "emptyCategoryNone": "The Inbox is empty."
+    "emptyCategoryNone": "The Inbox is empty.",
+    "tagSelected": "Tag selected messages",
+    "bulkTagged": {
+      "failBody": "{{count}} message(s) could not be tagged"
+    }
   },
   "lockScreen": {
     "subtitle": "Enter your PIN to unlock",
@@ -2553,6 +2557,9 @@
       "confirmDelete": "Delete the tag \"{{name}}\" and remove it from every message?",
       "add": "Add a tag",
       "create": "Create"
+    },
+    "picker": {
+      "newTag": "New tag"
     }
   },
   "templates": {

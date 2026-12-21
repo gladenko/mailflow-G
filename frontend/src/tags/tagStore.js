@@ -7,7 +7,7 @@ import { api } from '../utils/api.js';
 const BATCH_MS = 40;
 const MAX_IDS = 200;
 
-export const useTagStore = create(() => ({ byMessage: {}, definitionsRevision: 0 }));
+export const useTagStore = create(() => ({ byMessage: {}, definitionsRevision: 0, countsRevision: 0 }));
 
 let wanted = new Set();
 let timer = null;
@@ -41,7 +41,7 @@ export function invalidateTags(ids) {
   useTagStore.setState((s) => {
     const next = { ...s.byMessage };
     for (const id of held) delete next[id];
-    return { byMessage: next };
+    return { byMessage: next, countsRevision: s.countsRevision + 1 };
   });
   for (const id of held) requestTags(id);
 }
@@ -67,3 +67,4 @@ export function useMessageTags(messageId) {
 // then reloads, so none shows a stale list.
 export const bumpTagDefinitions = () => useTagStore.setState((s) => ({ definitionsRevision: s.definitionsRevision + 1 }));
 export const useTagDefinitionsRevision = () => useTagStore((s) => s.definitionsRevision);
+export const useTagCountsRevision = () => useTagStore((s) => s.countsRevision);

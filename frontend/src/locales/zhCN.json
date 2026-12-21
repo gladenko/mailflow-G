@@ -611,7 +611,11 @@
     "categoryCountTitle": "邮件：{{total}} · 未读：{{unread}}",
     "emptyCategory": "{{category}}中没有邮件",
     "emptyCategoryOthers": "其他类别中仍有邮件。",
-    "emptyCategoryNone": "收件箱为空。"
+    "emptyCategoryNone": "收件箱为空。",
+    "tagSelected": "为所选邮件添加标签",
+    "bulkTagged": {
+      "failBody": "有 {{count}} 封邮件未能添加标签"
+    }
   },
   "lockScreen": {
     "subtitle": "输入 PIN 码以解锁",
@@ -2553,6 +2557,9 @@
       "confirmDelete": "删除标签“{{name}}”并将其从所有邮件中移除？",
       "add": "添加标签",
       "create": "创建"
+    },
+    "picker": {
+      "newTag": "新建标签"
     }
   },
   "templates": {

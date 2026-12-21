@@ -1,0 +1,17 @@
+# Runtime configuration and credentials — never commit these
+.env
+secrets/
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/

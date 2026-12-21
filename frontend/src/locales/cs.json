@@ -496,7 +496,11 @@
     "categoryCountTitle": "Zprávy: {{total}} · Nepřečtené: {{unread}}",
     "emptyCategory": "V kategorii {{category}} nic není",
     "emptyCategoryOthers": "V ostatních kategoriích pošta je.",
-    "emptyCategoryNone": "Doručená pošta je prázdná."
+    "emptyCategoryNone": "Doručená pošta je prázdná.",
+    "tagSelected": "Štítky vybraných zpráv",
+    "bulkTagged": {
+      "failBody": "Nepodařilo se označit {{count}} zpráv(y)"
+    }
   },
   "message": {
     "find": {
@@ -2576,6 +2580,9 @@
       "confirmDelete": "Smazat štítek „{{name}}“ a odebrat ho ze všech zpráv?",
       "add": "Přidat štítek",
       "create": "Vytvořit"
+    },
+    "picker": {
+      "newTag": "Nový štítek"
     }
   },
   "templates": {

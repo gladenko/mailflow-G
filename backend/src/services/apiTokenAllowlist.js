@@ -18,6 +18,7 @@ const ENTRIES = [
   // The response is narrowed for tokens (routes/accounts.js).
   { method: 'GET', path: '/api/accounts', scope: 'read' },
   { method: 'GET', path: '/api/accounts/:uuid/folders', scope: 'read' },
+  { method: 'GET', path: '/api/tags/feedback', scope: 'read' },
   { method: 'GET', path: '/api/mail/messages', scope: 'read' },
   { method: 'GET', path: '/api/mail/messages/:uuid', scope: 'read' },
   { method: 'GET', path: '/api/mail/messages/:uuid/body', scope: 'read' },
@@ -33,6 +34,7 @@ const ENTRIES = [
   // bulk routes do.
   { method: 'POST', path: '/api/mail/messages/bulk-read', scope: 'organize' },
   { method: 'POST', path: '/api/mail/messages/bulk-star', scope: 'organize' },
+  { method: 'POST', path: '/api/mail/messages/:uuid/ai-labels', scope: 'organize', guard: 'aiLabels' },
   { method: 'POST', path: '/api/mail/messages/bulk-archive', scope: 'organize', guard: 'bulkArchive' },
   { method: 'POST', path: '/api/mail/messages/bulk-move', scope: 'organize', guard: 'bulkMove' },
   { method: 'POST', path: '/api/mail/messages/:uuid/snooze', scope: 'organize', guard: 'snooze' },

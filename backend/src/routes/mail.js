@@ -34,6 +34,9 @@ import { tokenize, extractFlagFeatures } from '../services/spamTokenizer.js';
 import { updateIncrementalForUser } from '../services/spamModelStore.js';
 import { findOwnedAccount, findOwnedMessage, findOwnedMessages, SIBLING_COUNT } from '../services/ownership.js';
 import { capSubject } from '../services/headerField.js';
+import { applyLabel } from '../services/labels.js';
+import { AI_LABELS, AI_LABEL_COLORS, MAX_DYNAMIC_AI_TAGS, isAiLabel, isDynamicAiLabel } from '../services/aiLabels.js';
+import { listDefinitions, createDefinition, setManualTag, copiesOfMessage } from '../services/tags/store.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -188,9 +191,10 @@ function notifyMailMutation(rows, userId) {
 
 // Get messages (unified or per-account/folder)
 router.get('/messages', async (req, res) => {
-  const { accountId, folder = 'INBOX', limit = 50, offset = 0, unreadOnly, threaded, category, sort, dir, starredFirst } = req.query;
+  const { accountId, folder = 'INBOX', limit = 50, offset = 0, unreadOnly, threaded, category, tagId, sort, dir, starredFirst } = req.query;
 
   if (!isValidFolderName(folder)) return res.status(400).json({ error: 'Invalid folder name' });
+  if (tagId !== undefined && !UUID_RE.test(tagId)) return res.status(400).json({ error: 'Invalid tag id' });
   if (sort !== undefined && !LIST_SORTS.includes(sort)) return res.status(400).json({ error: 'Invalid sort' });
   if (dir !== undefined && !LIST_SORT_DIRS.includes(dir)) return res.status(400).json({ error: 'Invalid sort direction' });
 
@@ -208,6 +212,7 @@ router.get('/messages', async (req, res) => {
     unreadOnly,
     threaded,
     category: safeCategory,
+    tagId,
     sort,
     dir,
     starredFirst,
@@ -2082,6 +2087,81 @@ router.post('/messages/:id/copy', async (req, res) => {
   } catch (error) {
     console.error('Message copy failed:', error.message);
     res.status(502).json({ error: 'Could not copy message' });
+  }
+});
+
+// Add one allow-listed AI label by copying the message into its label folder. The source stays
+// in place; on Gmail the IMAP copy is reflected as a Gmail label. API tokens can only request
+// labels from services/aiLabels.js, never arbitrary folders or moves.
+router.post('/messages/:id/ai-labels', async (req, res) => {
+  const { id } = req.params;
+  const { label } = req.body || {};
+  if (!areValidUUIDs([id]) || !isAiLabel(label)) {
+    return res.status(400).json({ error: 'Invalid message or unsupported AI label' });
+  }
+  const message = await findOwnedMessage(req.session.userId, id, {
+    columns: 'm.*',
+    enabledAccount: true,
+    live: true,
+  });
+  if (!message) return res.status(404).json({ error: 'Message not found' });
+  if (!message.message_id || message.uid == null) {
+    return res.status(409).json({ error: 'Message cannot be labelled until its server copy is available' });
+  }
+  const account = await findOwnedAccount(req.session.userId, message.account_id, { enabled: true });
+  if (!account) return res.status(404).json({ error: 'Account not found' });
+  try {
+    // Enforce the dynamic-tag cap before creating an IMAP folder or copying mail. A rejected
+    // request must not leave a label copy behind as a side effect.
+    let definitions = await listDefinitions(req.session.userId);
+    const byName = new Map(definitions.map(def => [def.name.toLowerCase(), def]));
+    if (isDynamicAiLabel(label) && !byName.has(label.toLowerCase())) {
+      const dynamicCount = definitions.filter(def => isDynamicAiLabel(def.name)).length;
+      if (dynamicCount >= MAX_DYNAMIC_AI_TAGS) return res.status(429).json({ error: 'AI custom-tag limit reached' });
+    }
+
+    const resolved = await imapManager.ensureFolder(account, label, { resolvePath: true });
+    const { rows: knownFolder } = await query(
+      'SELECT 1 FROM folders WHERE account_id = $1 AND path = $2 LIMIT 1',
+      [message.account_id, resolved.path],
+    );
+    const result = await applyLabel(imapManager, account, message, resolved.path);
+    // CREATE happens on IMAP; sync MailFlow's folder cache once when this label folder is new
+    // to the cache, so it appears in MailFlow as well as Google.
+    if (!knownFolder.length) await imapManager.syncFoldersNow(req.session.userId, message.account_id);
+
+    // The IMAP folder is the Gmail label; MailFlow's own tag store powers inline pills and tag filters.
+    let definitionCreated = false;
+    for (const aiLabel of AI_LABELS) {
+      if (byName.has(aiLabel.toLowerCase())) continue;
+      const created = await createDefinition(req.session.userId, { name: aiLabel, color: AI_LABEL_COLORS[aiLabel] || '#6b7280' });
+      if (created) {
+        byName.set(aiLabel.toLowerCase(), created);
+        definitionCreated = true;
+      }
+    }
+    let tag = byName.get(label.toLowerCase());
+    if (!tag) {
+      tag = await createDefinition(req.session.userId, { name: label, color: AI_LABEL_COLORS[label] || '#8b5cf6' });
+      if (tag) {
+        byName.set(label.toLowerCase(), tag);
+        definitionCreated = true;
+      } else {
+        definitions = await listDefinitions(req.session.userId);
+        tag = definitions.find(def => def.name.toLowerCase() === label.toLowerCase());
+      }
+    }
+    if (!tag || !(await setManualTag(req.session.userId, message.id, tag.id, true, false))) {
+      throw new Error('Could not assign the MailFlow tag');
+    }
+    if (definitionCreated) imapManager.broadcast?.({ type: 'tag_definitions_updated' }, req.session.userId);
+    const messageIds = await copiesOfMessage(req.session.userId, message.id);
+    imapManager.broadcast?.({ type: 'tags_updated', messageIds: messageIds.length ? messageIds : [message.id] }, req.session.userId);
+    imapManager.broadcast?.({ type: 'folder_updated', folder: resolved.path, accountId: message.account_id }, req.session.userId);
+    return res.json({ ok: true, label, labelFolder: resolved.path, applied: result.applied, tagAssigned: true });
+  } catch (error) {
+    console.error('AI label failed:', error.message);
+    return res.status(502).json({ error: 'Could not apply AI label' });
   }
 });
 

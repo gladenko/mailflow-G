@@ -192,6 +192,23 @@ describe('listMessages — total count selection', () => {
 
     expect(result.total).toBe(100);
   });
+
+  it('filters Inbox rows by an owned MailFlow tag and counts the filtered rows', async () => {
+    const tagId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    query
+      .mockResolvedValueOnce({ rows: [{ id: 'acc-1' }] })
+      .mockResolvedValueOnce({ rows: [{ n: 2 }] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const result = await listMessages({ userId: 'user-1', accountId: 'acc-1', tagId });
+
+    expect(result.total).toBe(2);
+    const [countSql, countParams] = query.mock.calls[1];
+    expect(countSql).toContain('FROM message_tags mt');
+    expect(countSql).toContain('td.user_id = $3');
+    expect(countParams).toEqual(['acc-1', 'INBOX', 'user-1', tagId]);
+    expect(query.mock.calls[2][0]).toContain('tag_email_key(m.message_id, m.id)');
+  });
 });
 
 // Threaded mode: 4 query calls — accounts, folder cache, thread CTE, thread count

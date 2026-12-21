@@ -3,7 +3,8 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { imapManager } from '../index.js';
 import {
-  listDefinitions, createDefinition, updateDefinition, deleteDefinition, tagsForMessages, setManualTag, copiesOfMessage,
+  listDefinitions, inboxTagCounts, createDefinition, updateDefinition, deleteDefinition, tagsForMessages, setManualTag, copiesOfMessage,
+  recentAiTagFeedback,
 } from '../services/tags/store.js';
 
 const router = Router();
@@ -25,6 +26,28 @@ function validateDefinition(body, { partial }) {
 
 router.get('/definitions', async (req, res) => {
   res.json(await listDefinitions(req.session.userId));
+});
+
+router.get('/counts', async (req, res) => {
+  const accountId = req.query.accountId === undefined ? null : String(req.query.accountId);
+  if (accountId !== null && !UUID.test(accountId)) return bad(res, 'Invalid account id');
+  const unreadValue = req.query.unreadOnly;
+  if (unreadValue !== undefined && unreadValue !== 'true' && unreadValue !== 'false') {
+    return bad(res, 'unreadOnly must be true or false');
+  }
+  res.json(await inboxTagCounts(req.session.userId, {
+    accountId,
+    unreadOnly: unreadValue === 'true',
+  }));
+});
+
+// Recent manual AI-tag changes are a short-lived feedback signal for the local worker.
+router.get('/feedback', async (req, res) => {
+  const afterId = req.query.afterId === undefined ? 0 : Number(req.query.afterId);
+  if (!Number.isSafeInteger(afterId) || afterId < 0) return bad(res, 'afterId must be a nonnegative integer');
+  const limit = req.query.limit === undefined ? 100 : Number(req.query.limit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) return bad(res, 'limit must be between 1 and 200');
+  res.json(await recentAiTagFeedback(req.session.userId, afterId, limit));
 });
 
 router.post('/definitions', async (req, res) => {

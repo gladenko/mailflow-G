@@ -46,3 +46,15 @@ test('Pill escapes a tag name', () => {
   const html = renderToStaticMarkup(createElement(Pill, { tag: { tagId: 't', name: '<img src=x onerror=alert(1)>', color: '#ef4444' } }));
   assert.doesNotMatch(html, /<img/);
 });
+
+test('a row pill can be rendered as an accessible tag-filter button', () => {
+  const html = renderToStaticMarkup(createElement(Pill, {
+    tag: { tagId: 't', name: 'AI/Spedizioni', color: '#0ea5e9' },
+    small: true,
+    active: true,
+    onClick: () => {},
+  }));
+  assert.match(html, /<button[^>]*type="button"/);
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(html, />AI\/Spedizioni<\/button>/);
+});
